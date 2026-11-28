@@ -177,6 +177,11 @@ function parseShareLink(uri, features) {
 					shadowsocks_plugin: plugin,
 					shadowsocks_plugin_opts: plugin_opts
 				};
+				const uot = url.searchParams.get('uot');
+				if (uot === '1' || uot === '2') {
+					config.udp_over_tcp = '1';
+					config.udp_over_tcp_version = uot;
+				}
 			} catch(e) {
 				/* Legacy format https://github.com/shadowsocks/shadowsocks-org/commit/78ca46cd6859a4e9475953ed34a2d301454f579e */
 				uri = uri[1].split('@');
