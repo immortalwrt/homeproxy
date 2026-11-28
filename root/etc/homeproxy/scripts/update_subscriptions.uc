@@ -258,6 +258,11 @@ function parse_uri(uri) {
 				shadowsocks_plugin: ss_plugin,
 				shadowsocks_plugin_opts: ss_plugin_opts
 			};
+			const uot = url.searchParams?.uot;
+			if (uot === '1' || uot === '2') {
+				config.udp_over_tcp = '1';
+				config.udp_over_tcp_version = uot;
+			}
 
 			break;
 		case 'trojan':
@@ -572,13 +577,13 @@ function main() {
 
 			log(sprintf('Removing node: %s.', cfg.label || cfg['name']));
 		} else {
+			const node = node_cache[cfg.grouphash][cfg['.name']];
 			map(keys(cfg), (v) => {
-				if (v in node_cache[cfg.grouphash][cfg['.name']])
-					uci.set(uciconfig, cfg['.name'], v, node_cache[cfg.grouphash][cfg['.name']][v]);
-				else
+				if (substr(v, 0, 1) !== '.' && !(v in node))
 					uci.delete(uciconfig, cfg['.name'], v);
 			});
-			node_cache[cfg.grouphash][cfg['.name']].isExisting = true;
+			map(keys(node), (v) => uci.set(uciconfig, cfg['.name'], v, node[v]));
+			node.isExisting = true;
 		}
 	});
 	for (let nodes in node_result)
