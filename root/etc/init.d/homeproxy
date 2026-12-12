@@ -15,6 +15,28 @@ HP_DIR="/etc/homeproxy"
 RUN_DIR="/var/run/homeproxy"
 LOG_PATH="$RUN_DIR/homeproxy.log"
 
+# Restart cron only when it is idle.
+#
+# procd puts every service instance into its own cgroup and cron jobs
+# inherit the cgroup of the cron instance. Restarting cron therefore
+# tears down that cgroup and kills every job currently running inside
+# it, including whatever called this script. busybox crond picks up
+# crontab changes by itself within a minute, so skipping the restart
+# is harmless.
+cron_restart() {
+	local cgroup_procs="/sys/fs/cgroup/services/cron/instance1/cgroup.procs"
+	local crond_pid pid
+
+	[ -r "$cgroup_procs" ] || { /etc/init.d/cron restart; return; }
+
+	crond_pid="$(cat /var/run/crond.pid 2>"/dev/null")"
+	while read -r pid; do
+		[ "$pid" = "$crond_pid" ] || return 0
+	done < "$cgroup_procs"
+
+	/etc/init.d/cron restart
+}
+
 # we don't know which is the default server, just take the first one
 DNSMASQ_UCI_CONFIG="$(uci -q show "dhcp.@dnsmasq[0]" | awk 'NR==1 {split($0, conf, /[.=]/); print conf[2]}')"
 if [ -f "/tmp/etc/dnsmasq.conf.$DNSMASQ_UCI_CONFIG" ]; then
@@ -69,7 +91,7 @@ start_service() {
 			config_get auto_update_time "subscription" "auto_update_time" "2"
 			sed -i "/#${CONF}_autosetup/d" "/etc/crontabs/root" 2>"/dev/null"
 			echo -e "0 $auto_update_time * * * $HP_DIR/scripts/update_crond.sh #${CONF}_autosetup" >> "/etc/crontabs/root"
-			/etc/init.d/cron restart
+			cron_restart
 		fi
 
 		# DNSMasq rules
@@ -255,7 +277,7 @@ start_service() {
 
 stop_service() {
 	sed -i "/#${CONF}_autosetup/d" "/etc/crontabs/root" 2>"/dev/null"
-	/etc/init.d/cron restart >"/dev/null" 2>&1
+	cron_restart >"/dev/null" 2>&1
 
 	# Setup firewall
 	# Load config
