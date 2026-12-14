@@ -189,6 +189,9 @@ function parse_uri(uri) {
 				) : null,
 				hysteria_obfs_type: params.obfs,
 				hysteria_obfs_password: params['obfs-password'],
+				/* port hopping: mport=50000-53000 -> ["50000:53000"] */
+				hysteria_hopping_port: (params.mport && index(params.mport, '-'))
+					? [replace(params.mport, '-', ':')] : null,
 				tls: '1',
 				tls_insecure: (params.insecure === '1') ? '1' : '0',
 				tls_sni: params.sni
