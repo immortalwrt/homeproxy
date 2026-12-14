@@ -4,6 +4,8 @@
 # Copyright (C) 2022-2023 ImmortalWrt.org
 
 USE_PROCD=1
+EXTRA_COMMANDS="dns_hijack"
+EXTRA_HELP="	dns_hijack	Apply DNS hijack (internal, called by background waiter)"
 
 START=99
 STOP=10
@@ -72,40 +74,6 @@ start_service() {
 			/etc/init.d/cron restart
 		fi
 
-		# DNSMasq rules
-		local ipv6_support dns_port
-		config_get_bool ipv6_support "config" "ipv6_support" "0"
-		config_get dns_port "infra" "dns_port" "5333"
-		mkdir -p "$DNSMASQ_DIR"
-		echo -e "conf-dir=$DNSMASQ_DIR" > "$DNSMASQ_DIR/../dnsmasq-homeproxy.conf"
-		case "$routing_mode" in
-		"bypass_mainland_china"|"custom"|"global")
-			cat <<-EOF >> "$DNSMASQ_DIR/redirect-dns.conf"
-				no-poll
-				no-resolv
-				server=127.0.0.1#$dns_port
-			EOF
-			;;
-		"gfwlist")
-			local gfw_nftset_v6
-			[ "$ipv6_support" -eq "0" ] || gfw_nftset_v6=",6#inet#fw4#homeproxy_gfw_list_v6"
-			sed -r -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port\nnftset=\/\1\\/4#inet#fw4#homeproxy_gfw_list_v4$gfw_nftset_v6/g" \
-				"$HP_DIR/resources/gfw_list.txt" > "$DNSMASQ_DIR/gfw_list.conf"
-			;;
-		"proxy_mainland_china")
-			sed -r -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port/g" \
-				"$HP_DIR/resources/china_list.txt" > "$DNSMASQ_DIR/china_list.conf"
-			;;
-		esac
-
-		if [ "$routing_mode" != "custom" ] && [ -s "$HP_DIR/resources/proxy_list.txt" ]; then
-			local wan_nftset_v6
-			[ "$ipv6_support" -eq "0" ] || wan_nftset_v6=",6#inet#fw4#homeproxy_wan_proxy_addr_v6"
-			sed -r -e '/^\s*$/d' -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port\nnftset=\/\1\\/4#inet#fw4#homeproxy_wan_proxy_addr_v4$wan_nftset_v6/g" \
-				"$HP_DIR/resources/proxy_list.txt" > "$DNSMASQ_DIR/proxy_list.conf"
-		fi
-		/etc/init.d/dnsmasq restart >"/dev/null" 2>&1
-
 		# Setup routing table
 		local table_mark
 		config_get table_mark "infra" "table_mark" "100"
@@ -173,6 +141,12 @@ start_service() {
 		procd_set_param respawn
 
 		procd_close_instance
+
+		# procd spawns the instance only after this init script returns, so the
+		# DNS hijack must be deferred: a background waiter waits for the DNS port
+		# to be listening and only then rewrites dnsmasq. If sing-box fails to
+		# start, dnsmasq is left untouched and LAN DNS keeps working.
+		( setsid /bin/sh "$HP_DIR/scripts/dns_hijack_wait.sh" >/dev/null 2>&1 & )
 	fi
 
 	if [ "$server_enabled" = "1" ]; then
@@ -253,7 +227,55 @@ start_service() {
 	log "sing-box $(sing-box version -n) started."
 }
 
+# Apply the DNS hijack: point dnsmasq at the local sing-box DNS port.
+# Only ever called by dns_hijack_wait.sh, i.e. after sing-box is listening.
+apply_dns_hijack() {
+	config_load "$CONF"
+
+	local routing_mode ipv6_support dns_port
+	config_get routing_mode "config" "routing_mode" "bypass_mainland_china"
+	config_get_bool ipv6_support "config" "ipv6_support" "0"
+	config_get dns_port "infra" "dns_port" "5333"
+
+	mkdir -p "$DNSMASQ_DIR"
+	echo -e "conf-dir=$DNSMASQ_DIR" > "$DNSMASQ_DIR/../dnsmasq-homeproxy.conf"
+	case "$routing_mode" in
+	"bypass_mainland_china"|"custom"|"global")
+		cat <<-EOF >> "$DNSMASQ_DIR/redirect-dns.conf"
+			no-poll
+			no-resolv
+			server=127.0.0.1#$dns_port
+		EOF
+		;;
+	"gfwlist")
+		local gfw_nftset_v6
+		[ "$ipv6_support" -eq "0" ] || gfw_nftset_v6=",6#inet#fw4#homeproxy_gfw_list_v6"
+		sed -r -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port\nnftset=\/\1\\/4#inet#fw4#homeproxy_gfw_list_v4$gfw_nftset_v6/g" \
+			"$HP_DIR/resources/gfw_list.txt" > "$DNSMASQ_DIR/gfw_list.conf"
+		;;
+	"proxy_mainland_china")
+		sed -r -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port/g" \
+			"$HP_DIR/resources/china_list.txt" > "$DNSMASQ_DIR/china_list.conf"
+		;;
+	esac
+
+	if [ "$routing_mode" != "custom" ] && [ -s "$HP_DIR/resources/proxy_list.txt" ]; then
+		local wan_nftset_v6
+		[ "$ipv6_support" -eq "0" ] || wan_nftset_v6=",6#inet#fw4#homeproxy_wan_proxy_addr_v6"
+		sed -r -e '/^\s*$/d' -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port\nnftset=\/\1\\/4#inet#fw4#homeproxy_wan_proxy_addr_v4$wan_nftset_v6/g" \
+			"$HP_DIR/resources/proxy_list.txt" > "$DNSMASQ_DIR/proxy_list.conf"
+	fi
+	/etc/init.d/dnsmasq restart >"/dev/null" 2>&1
+
+	log "DNS hijack applied (port $dns_port)"
+}
+
+dns_hijack() {
+	apply_dns_hijack
+}
+
 stop_service() {
+	pkill -f "dns_hijack_wait.sh" 2>"/dev/null"
 	sed -i "/#${CONF}_autosetup/d" "/etc/crontabs/root" 2>"/dev/null"
 	/etc/init.d/cron restart >"/dev/null" 2>&1
 
