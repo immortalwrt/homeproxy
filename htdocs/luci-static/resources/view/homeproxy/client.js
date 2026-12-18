@@ -85,7 +85,11 @@ return view.extend({
 		let m, s, o, ss, so;
 
 		let features = data[1],
-		    hosts = data[2]?.hosts;
+		    hosts = data[2];
+
+		/* LuCI after cd9cb55 wants the network.Hosts object, older releases the raw map */
+		if (typeof hosts?.getIPHints !== 'function')
+			hosts = hosts?.hosts;
 
 		/* Cache all configured proxy nodes, they will be called multiple times */
 		let proxy_nodes = {};
