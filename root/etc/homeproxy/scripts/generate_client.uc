@@ -406,7 +406,7 @@ if (!isEmpty(ntp_server))
 	config.ntp = {
 		enabled: true,
 		server: ntp_server,
-		detour: 'direct-out',
+		detour: self_mark ? 'direct-out' : null,
 		domain_resolver: 'default-dns',
 	};
 
