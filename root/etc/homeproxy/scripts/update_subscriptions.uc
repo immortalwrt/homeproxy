@@ -601,13 +601,18 @@ function main() {
 		if (first_server) {
 			let main_urltest_nodes;
 			if (main_node === 'urltest') {
-				main_urltest_nodes = filter(uci.get(uciconfig, ucimain, 'main_urltest_nodes'), (v) => {
+				const orig_main_urltest_nodes = uci.get(uciconfig, ucimain, 'main_urltest_nodes') || [];
+				main_urltest_nodes = filter(orig_main_urltest_nodes, (v) => {
 					if (!uci.get(uciconfig, v)) {
 						log(sprintf('Node %s is gone, removing from urltest list.', v));
 						return false;
 					}
 					return true;
 				});
+				if (length(main_urltest_nodes) !== length(orig_main_urltest_nodes)) {
+					uci.set(uciconfig, ucimain, 'main_urltest_nodes', main_urltest_nodes);
+					uci.commit(uciconfig);
+				}
 			}
 
 			if ((main_node === 'urltest') ? !length(main_urltest_nodes) : !uci.get(uciconfig, main_node)) {
@@ -621,13 +626,18 @@ function main() {
 			if (!isEmpty(main_udp_node) && main_udp_node !== 'same') {
 				let main_udp_urltest_nodes;
 				if (main_udp_node === 'urltest') {
-					main_udp_urltest_nodes = filter(uci.get(uciconfig, ucimain, 'main_udp_urltest_nodes'), (v) => {
+					const orig_main_udp_urltest_nodes = uci.get(uciconfig, ucimain, 'main_udp_urltest_nodes') || [];
+					main_udp_urltest_nodes = filter(orig_main_udp_urltest_nodes, (v) => {
 						if (!uci.get(uciconfig, v)) {
 							log(sprintf('Node %s is gone, removing from urltest list.', v));
 							return false;
 						}
 						return true;
 					});
+					if (length(main_udp_urltest_nodes) !== length(orig_main_udp_urltest_nodes)) {
+						uci.set(uciconfig, ucimain, 'main_udp_urltest_nodes', main_udp_urltest_nodes);
+						uci.commit(uciconfig);
+					}
 				}
 
 				if ((main_udp_node === 'urltest') ? !length(main_udp_urltest_nodes) : !uci.get(uciconfig, main_udp_node)) {
