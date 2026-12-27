@@ -117,7 +117,11 @@ function parse_uri(uri) {
 				password: urldecode(url.username),
 				tls: '1',
 				tls_sni: params.sni,
-				tls_insecure: (params.insecure === '1') ? '1' : '0'
+				tls_insecure: (params.insecure === '1') ? '1' : '0',
+				tls_reality: (params.security === 'reality') ? '1' : '0',
+				tls_reality_public_key: params.pbk ? urldecode(params.pbk) : null,
+				tls_reality_short_id: params.sid,
+				tls_utls: sing_features.with_utls ? params.fp : null
 			};
 
 			break;
