@@ -572,13 +572,16 @@ function main() {
 
 			log(sprintf('Removing node: %s.', cfg.label || cfg['name']));
 		} else {
+			const node = node_cache[cfg.grouphash][cfg['.name']];
 			map(keys(cfg), (v) => {
-				if (v in node_cache[cfg.grouphash][cfg['.name']])
-					uci.set(uciconfig, cfg['.name'], v, node_cache[cfg.grouphash][cfg['.name']][v]);
-				else
+				if (!(v in node) || node[v] === null)
 					uci.delete(uciconfig, cfg['.name'], v);
 			});
-			node_cache[cfg.grouphash][cfg['.name']].isExisting = true;
+			map(keys(node), (v) => {
+				if (node[v] !== null)
+					uci.set(uciconfig, cfg['.name'], v, node[v]);
+			});
+			node.isExisting = true;
 		}
 	});
 	for (let nodes in node_result)
