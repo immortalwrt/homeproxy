@@ -287,7 +287,7 @@ function generate_outbound(node) {
 				down_mbps: strToInt(node.multiplex_brutal_down)
 			} : null
 		} : null,
-		tls: (node.tls === '1') ? {
+		tls: (node.tls === '1' || node.type === 'naive') ? {
 			enabled: true,
 			server_name: node.tls_sni,
 			insecure: strToBool(node.tls_insecure),
@@ -330,10 +330,22 @@ function generate_outbound(node) {
 			enabled: true,
 			version: strToInt(node.udp_over_tcp_version)
 		} : null,
+		/* Naive */
+		quic: (node.type === 'naive') ? strToBool(node.naive_quic) : null,
+		extra_headers: (node.type === 'naive' && node.naive_extra_headers) ? json(node.naive_extra_headers) : null,
 		tcp_fast_open: strToBool(node.tcp_fast_open),
 		tcp_multi_path: strToBool(node.tcp_multi_path),
 		udp_fragment: strToBool(node.udp_fragment)
 	};
+
+	/* sing-box rejects any other TLS field on naive outbound */
+	if (node.type === 'naive')
+		outbound.tls = {
+			enabled: true,
+			server_name: outbound.tls.server_name,
+			certificate_path: outbound.tls.certificate_path,
+			ech: outbound.tls.ech
+		};
 
 	return outbound;
 }

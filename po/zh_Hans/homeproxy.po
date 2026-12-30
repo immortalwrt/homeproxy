@@ -1588,8 +1588,8 @@ msgid "Native"
 msgstr "原生"
 
 #: htdocs/luci-static/resources/view/homeproxy/server.js:181
-msgid "NaïveProxy"
-msgstr "NaïveProxy"
+msgid "Naive"
+msgstr "Naive"
 
 #: htdocs/luci-static/resources/view/homeproxy/client.js:632
 #: htdocs/luci-static/resources/view/homeproxy/client.js:1090
@@ -2314,10 +2314,11 @@ msgstr "更新成功。"
 #: htdocs/luci-static/resources/view/homeproxy/node.js:1233
 #: htdocs/luci-static/resources/view/homeproxy/node.js:1350
 msgid ""
-"Support Hysteria, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) "
+"Support Hysteria, Naive, Shadowsocks, Trojan, v2rayN (VMess), and XTLS "
+"(VLESS) "
 "online configuration delivery standard."
 msgstr ""
-"支持 Hysteria、Shadowsocks、Trojan、v2rayN（VMess）和 XTLS（VLESS）在线配置交"
+"支持 Hysteria、Naive、Shadowsocks、Trojan、v2rayN（VMess）和 XTLS（VLESS）在线配置交"
 "付标准。"
 
 #: htdocs/luci-static/resources/view/homeproxy/client.js:180
@@ -3101,3 +3102,18 @@ msgstr "有效端口值"
 #: htdocs/luci-static/resources/homeproxy.js:328
 msgid "valid uuid"
 msgstr "有效 uuid"
+
+msgid "Use QUIC"
+msgstr "使用 QUIC"
+
+msgid "Use HTTP/3 (QUIC) instead of HTTP/2, requires server support."
+msgstr "使用 HTTP/3 (QUIC) 代替 HTTP/2，需要服务端支持。"
+
+msgid "Extra headers"
+msgstr "额外标头"
+
+msgid "Extra HTTP headers in JSON object format."
+msgstr "JSON 对象格式的额外 HTTP 标头。"
+
+msgid "JSON object"
+msgstr "JSON 对象"

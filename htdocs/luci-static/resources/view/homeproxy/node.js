@@ -113,6 +113,40 @@ function parseShareLink(uri, features) {
 			};
 
 			break;
+		case 'naive':
+		case 'naive+http':
+		case 'naive+https':
+		case 'naive+quic':
+			/* https://gist.github.com/DuckSoft/ca03913b0a26fc77a1da4d01cc6ab2f1 */
+			if (!features.with_naive_outbound)
+				return null;
+
+			url = new URL('https://' + uri[1]);
+			params = url.searchParams;
+
+			let naive_headers = {};
+			(params.get('extra-headers') || params.get('header') || '').split('\r\n').forEach((line) => {
+				let pos = line.indexOf(':');
+				if (pos > 0)
+					naive_headers[line.slice(0, pos).trim()] = line.slice(pos + 1).trim();
+			});
+
+			config = {
+				label: url.hash ? decodeURIComponent(url.hash.slice(1)) : null,
+				type: 'naive',
+				address: url.hostname,
+				port: url.port || '443',
+				username: url.username ? decodeURIComponent(url.username) : null,
+				password: url.password ? decodeURIComponent(url.password) : null,
+				tls: '1',
+				tls_sni: params.get('sni'),
+				udp_over_tcp: (params.get('uot') === '1') ? '1' : null,
+				udp_over_tcp_version: (params.get('uot') === '1') ? '2' : null,
+				naive_quic: (uri[0] === 'naive+quic' || params.get('quic') === '1') ? '1' : null,
+				naive_extra_headers: Object.keys(naive_headers).length ? JSON.stringify(naive_headers) : null
+			};
+
+			break;
 		case 'socks':
 		case 'socks4':
 		case 'socks4a':
@@ -432,6 +466,8 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 		o.value('hysteria', _('Hysteria'));
 		o.value('hysteria2', _('Hysteria2'));
 	}
+	if (features.with_naive_outbound)
+		o.value('naive', _('Naive'));
 	o.value('shadowsocks', _('Shadowsocks'));
 	o.value('shadowtls', _('ShadowTLS'));
 	o.value('socks', _('Socks'));
@@ -457,6 +493,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 
 	o = s.option(form.Value, 'username', _('Username'));
 	o.depends('type', 'http');
+	o.depends('type', 'naive');
 	o.depends('type', 'socks');
 	o.depends('type', 'ssh');
 	o.modalonly = true;
@@ -465,6 +502,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 	o.password = true;
 	o.depends('type', 'anytls');
 	o.depends('type', 'http');
+	o.depends('type', 'naive');
 	o.depends('type', 'hysteria2');
 	o.depends('type', 'shadowsocks');
 	o.depends('type', 'ssh');
@@ -501,6 +539,31 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 	o.value('2', _('v2'));
 	o.depends('type', 'direct');
 	o.modalonly = true;
+
+	/* Naive config start */
+	o = s.option(form.Flag, 'naive_quic', _('Use QUIC'),
+		_('Use HTTP/3 (QUIC) instead of HTTP/2, requires server support.'));
+	o.depends('type', 'naive');
+	o.modalonly = true;
+
+	o = s.option(form.Value, 'naive_extra_headers', _('Extra headers'),
+		_('Extra HTTP headers in JSON object format.'));
+	o.depends('type', 'naive');
+	o.validate = function(section_id, value) {
+		if (section_id && value) {
+			try {
+				let headers = JSON.parse(value);
+				if (!headers || typeof headers !== 'object' || Array.isArray(headers))
+					return _('Expecting: %s').format(_('JSON object'));
+			} catch (e) {
+				return _('Expecting: %s').format(_('JSON object'));
+			}
+		}
+
+		return true;
+	}
+	o.modalonly = true;
+	/* Naive config end */
 
 	/* AnyTLS config start */
 	o = s.option(form.Value, 'anytls_idle_session_check_interval', _('Idle session check interval'),
@@ -1005,6 +1068,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 	o.depends('type', 'http');
 	o.depends('type', 'hysteria');
 	o.depends('type', 'hysteria2');
+	o.depends('type', 'naive');
 	o.depends('type', 'shadowtls');
 	o.depends('type', 'trojan');
 	o.depends('type', 'tuic');
@@ -1015,7 +1079,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 			let type = this.map.lookupOption('type', section_id)[0].formvalue(section_id);
 			let tls = this.map.findElement('id', 'cbid.homeproxy.%s.tls'.format(section_id)).firstElementChild;
 
-			if (['anytls', 'hysteria', 'hysteria2', 'shadowtls', 'tuic'].includes(type)) {
+			if (['anytls', 'hysteria', 'hysteria2', 'naive', 'shadowtls', 'tuic'].includes(type)) {
 				tls.checked = true;
 				tls.disabled = true;
 			} else {
@@ -1034,14 +1098,14 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 
 	o = s.option(form.DynamicList, 'tls_alpn', _('TLS ALPN'),
 		_('List of supported application level protocols, in order of preference.'));
-	o.depends('tls', '1');
+	o.depends({'tls': '1', 'type': /^(?!naive$).+$/});
 	o.modalonly = true;
 
 	o = s.option(form.Flag, 'tls_insecure', _('Allow insecure'),
 		_('Allow insecure connection at TLS client.') +
 		'<br/>' +
 		_('This is <strong>DANGEROUS</strong>, your traffic is almost like <strong>PLAIN TEXT</strong>! Use at your own risk!'));
-	o.depends('tls', '1');
+	o.depends({'tls': '1', 'type': /^(?!naive$).+$/});
 	o.onchange = allowInsecureConfirm;
 	o.modalonly = true;
 
@@ -1050,7 +1114,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 	o.value('', _('default'));
 	for (let i of hp.tls_versions)
 		o.value(i);
-	o.depends('tls', '1');
+	o.depends({'tls': '1', 'type': /^(?!naive$).+$/});
 	o.modalonly = true;
 
 	o = s.option(form.ListValue, 'tls_max_version', _('Maximum TLS version'),
@@ -1058,20 +1122,21 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 	o.value('', _('default'));
 	for (let i of hp.tls_versions)
 		o.value(i);
-	o.depends('tls', '1');
+	o.depends({'tls': '1', 'type': /^(?!naive$).+$/});
 	o.modalonly = true;
 
 	o = s.option(hp.CBIStaticList, 'tls_cipher_suites', _('Cipher suites'),
 		_('The elliptic curves that will be used in an ECDHE handshake, in preference order. If empty, the default will be used.'));
 	for (let i of hp.tls_cipher_suites)
 		o.value(i);
-	o.depends('tls', '1');
+	o.depends({'tls': '1', 'type': /^(?!naive$).+$/});
 	o.optional = true;
 	o.modalonly = true;
 
 	o = s.option(form.Flag, 'tls_self_sign', _('Append self-signed certificate'),
 		_('If you have the root certificate, use this option instead of allowing insecure.'));
 	o.depends('tls_insecure', '0');
+	o.depends({'tls': '1', 'type': 'naive'});
 	o.modalonly = true;
 
 	o = s.option(form.Value, 'tls_cert_path', _('Certificate path'),
@@ -1123,7 +1188,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 		o.value('random');
 		o.value('randomized');
 		o.value('safari');
-		o.depends({'tls': '1', 'type': /^((?!hysteria2?|tuic$).)+$/});
+		o.depends({'tls': '1', 'type': /^((?!hysteria2?|tuic$|naive$).)+$/});
 		o.validate = function(section_id, value) {
 			if (section_id) {
 				let tls_reality = this.map.findElement('id', 'cbid.homeproxy.%s.tls_reality'.format(section_id)).firstElementChild;
@@ -1170,6 +1235,7 @@ function renderNodeSettings(section, data, features, main_node, routing_mode) {
 
 	o = s.option(form.Flag, 'udp_over_tcp', _('UDP over TCP'),
 		_('Enable the SUoT protocol, requires server support. Conflict with multiplex.'));
+	o.depends('type', 'naive');
 	o.depends('type', 'socks');
 	o.depends({'type': 'shadowsocks', 'multiplex': '0'});
 	o.modalonly = true;
@@ -1230,7 +1296,7 @@ return view.extend({
 		ss.handleLinkImport = function() {
 			let textarea = new ui.Textarea();
 			ui.showModal(_('Import share links'), [
-				E('p', _('Support Hysteria, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) online configuration delivery standard.')),
+				E('p', _('Support Hysteria, Naive, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) online configuration delivery standard.')),
 				textarea.render(),
 				E('div', { class: 'right' }, [
 					E('button', {
@@ -1347,7 +1413,7 @@ return view.extend({
 		o.rmempty = false;
 
 		o = s.taboption('subscription', form.DynamicList, 'subscription_url', _('Subscription URL-s'),
-			_('Support Hysteria, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) online configuration delivery standard.'));
+			_('Support Hysteria, Naive, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) online configuration delivery standard.'));
 		o.validate = function(section_id, value) {
 			if (section_id && value) {
 				try {

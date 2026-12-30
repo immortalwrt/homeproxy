@@ -1557,7 +1557,7 @@ msgid "Native"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/server.js:181
-msgid "NaïveProxy"
+msgid "Naive"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/client.js:632
@@ -2272,7 +2272,8 @@ msgstr ""
 #: htdocs/luci-static/resources/view/homeproxy/node.js:1233
 #: htdocs/luci-static/resources/view/homeproxy/node.js:1350
 msgid ""
-"Support Hysteria, Shadowsocks, Trojan, v2rayN (VMess), and XTLS (VLESS) "
+"Support Hysteria, Naive, Shadowsocks, Trojan, v2rayN (VMess), and XTLS "
+"(VLESS) "
 "online configuration delivery standard."
 msgstr ""
 
@@ -3030,4 +3031,19 @@ msgstr ""
 
 #: htdocs/luci-static/resources/homeproxy.js:328
 msgid "valid uuid"
+msgstr ""
+
+msgid "Use QUIC"
+msgstr ""
+
+msgid "Use HTTP/3 (QUIC) instead of HTTP/2, requires server support."
+msgstr ""
+
+msgid "Extra headers"
+msgstr ""
+
+msgid "Extra HTTP headers in JSON object format."
+msgstr ""
+
+msgid "JSON object"
 msgstr ""

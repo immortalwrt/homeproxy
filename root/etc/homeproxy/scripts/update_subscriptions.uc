@@ -195,6 +195,44 @@ function parse_uri(uri) {
 			};
 
 			break;
+		case 'naive':
+		case 'naive+http':
+		case 'naive+https':
+		case 'naive+quic':
+			/* https://gist.github.com/DuckSoft/ca03913b0a26fc77a1da4d01cc6ab2f1 */
+			url = parseURL('https://' + uri[1]) || {};
+			params = url.searchParams || {};
+
+			if (!sing_features.with_naive_outbound) {
+				log(sprintf('Skipping unsupported %s node: %s.', uri[0], urldecode(url.hash) || url.hostname));
+				log(sprintf('Please rebuild sing-box with %s support.', 'Naive'));
+
+				return null;
+			}
+
+			let naive_headers = {};
+			for (let line in split(params['extra-headers'] || params.header || '', '\r\n')) {
+				let pos = index(line, ':');
+				if (pos > 0)
+					naive_headers[trim(substr(line, 0, pos))] = trim(substr(line, pos + 1));
+			}
+
+			config = {
+				label: url.hash ? urldecode(url.hash) : null,
+				type: 'naive',
+				address: url.hostname,
+				port: url.port,
+				username: url.username ? urldecode(url.username) : null,
+				password: url.password ? urldecode(url.password) : null,
+				tls: '1',
+				tls_sni: params.sni,
+				udp_over_tcp: (params.uot === '1') ? '1' : null,
+				udp_over_tcp_version: (params.uot === '1') ? '2' : null,
+				naive_quic: (uri[0] === 'naive+quic' || params.quic === '1') ? '1' : null,
+				naive_extra_headers: length(naive_headers) ? sprintf('%J', naive_headers) : null
+			};
+
+			break;
 		case 'socks':
 		case 'socks4':
 		case 'socks4a':
@@ -524,7 +562,7 @@ function main() {
 			else if (node_cache[groupHash][confHash] || node_cache[groupHash][nameHash])
 				log(sprintf('Skipping duplicate node: %s.', config.label));
 			else {
-				if (config.tls === '1' && allow_insecure === '1')
+				if (config.tls === '1' && allow_insecure === '1' && config.type !== 'naive')
 					config.tls_insecure = '1';
 				if (config.type in ['vless', 'vmess'])
 					config.packet_encoding = packet_encoding;

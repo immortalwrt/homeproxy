@@ -178,7 +178,7 @@ return view.extend({
 		if (features.with_quic) {
 			o.value('hysteria', _('Hysteria'));
 			o.value('hysteria2', _('Hysteria2'));
-			o.value('naive', _('NaïveProxy'));
+			o.value('naive', _('Naive'));
 		}
 		o.value('mixed', _('Mixed'));
 		o.value('shadowsocks', _('Shadowsocks'));
