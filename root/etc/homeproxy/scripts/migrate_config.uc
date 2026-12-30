@@ -202,17 +202,27 @@ uci.foreach(uciconfig, ucidnsrule, (cfg) => {
 		uci.set(uciconfig, cfg['.name'], 'action', 'route');
 	}
 
+	/* fix options written with wrong names by previous migrations */
+	for (let from, to in { strategy: 'domain_strategy', rcode: 'predefined_rcode' }) {
+		if (isEmpty(cfg[from]))
+			continue;
+
+		if (isEmpty(cfg[to]))
+			uci.set(uciconfig, cfg['.name'], to, cfg[from]);
+		uci.delete(uciconfig, cfg['.name'], from);
+	}
+
 	/* strategy and client_subnet were moved into dns rules */
 	if (dns_server_migration[cfg.server]) {
 		if (dns_server_migration[cfg.server].strategy)
-			uci.set(uciconfig, cfg['.name'], 'strategy', dns_server_migration[cfg.server].strategy);
+			uci.set(uciconfig, cfg['.name'], 'domain_strategy', dns_server_migration[cfg.server].strategy);
 
 		if (dns_server_migration[cfg.server].client_subnet)
 			uci.set(uciconfig, cfg['.name'], 'client_subnet', dns_server_migration[cfg.server].client_subnet);
 
 		if (dns_server_migration[cfg.server].rcode) {
 			uci.set(uciconfig, cfg['.name'], 'action', 'predefined');
-			uci.set(uciconfig, cfg['.name'], 'rcode', dns_server_migration[cfg.server].rcode);
+			uci.set(uciconfig, cfg['.name'], 'predefined_rcode', dns_server_migration[cfg.server].rcode);
 			uci.delete(uciconfig, cfg['.name'], 'server');
 		}
 	}
